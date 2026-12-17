@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BreakFastTime 後台・活動公告</title>
+<title>BreakFastTime 後台</title>
 <style>
   :root { --primary: #3B8BEB; --accent: #FF9800; --bg: #F5F6F8; --text: #1f2328; --muted: #6b7280; --danger: #d93025; }
   * { box-sizing: border-box; }
@@ -31,10 +31,26 @@
   .msg.err { color: var(--danger); }
   .msg.ok { color: #188038; }
   .empty { color: var(--muted); text-align: center; padding: 12px; }
+  nav { display: flex; gap: 8px; margin-left: auto; }
+  nav button { background: #eef2f7; color: var(--text); }
+  nav button.active { background: var(--primary); color: #fff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef2f7; color: var(--muted); margin-left: 6px; }
+  .pill.ok { background: #e6f4ea; color: #188038; }
+  .member-row { cursor: pointer; }
+  .member-row:hover .title { color: var(--primary); }
+  .points { font-size: 32px; font-weight: 800; color: var(--accent); }
+  .order-items { color: var(--muted); font-size: 14px; margin-top: 4px; }
 </style>
 </head>
 <body>
-<header><span class="logo">NOW</span><h1>後台・活動公告</h1></header>
+<header>
+  <span class="logo">NOW</span><h1>後台</h1>
+  <nav>
+    <button id="tabNewsBtn" class="active">活動公告</button>
+    <button id="tabMembersBtn">會員</button>
+  </nav>
+</header>
 <main>
   <section class="card">
     <h2>管理員密碼 (Admin token)</h2>
@@ -42,6 +58,7 @@
     <div class="row"><button class="ghost" id="saveToken">記住密碼</button></div>
   </section>
 
+  <div id="tabNews">
   <section class="card">
     <h2 id="formTitle">新增公告</h2>
     <label for="title">標題</label>
@@ -59,6 +76,44 @@
     <h2>目前的公告（App 首頁會顯示最新的在最上面）</h2>
     <div id="list"></div>
   </section>
+  </div>
+
+  <div id="tabMembers" hidden>
+    <section class="card">
+      <h2>搜尋會員</h2>
+      <div class="row" style="margin-top:0">
+        <input id="memberQuery" placeholder="手機號碼或暱稱（留空 = 全部）" style="flex:1">
+        <button id="memberSearch">搜尋</button>
+      </div>
+      <div class="msg" id="memberMsg"></div>
+      <div id="memberList"></div>
+    </section>
+    <div id="memberDetail" hidden>
+      <section class="card">
+        <h2 id="mdName"></h2>
+        <div class="points"><span id="mdPoints">0</span> 點</div>
+        <div class="row">
+          <input id="pointsDelta" type="number" placeholder="例如 10 或 -5" style="max-width:180px">
+          <button id="pointsApply">調整點數</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>發送優惠券</h2>
+        <label for="cpTitle">名稱</label>
+        <input id="cpTitle" placeholder="例如：週末限定 折 50 元">
+        <div class="grid">
+          <div><label for="cpDiscount">折抵金額（元）</label><input id="cpDiscount" type="number" min="1"></div>
+          <div><label for="cpMin">最低消費（元）</label><input id="cpMin" type="number" min="0" value="0"></div>
+        </div>
+        <label for="cpExpires">到期日（可不填）</label>
+        <input id="cpExpires" type="date">
+        <div class="row"><button id="cpIssue">發送</button></div>
+        <div class="msg" id="mdMsg"></div>
+      </section>
+      <section class="card"><h2>優惠券</h2><div id="mdCoupons"></div></section>
+      <section class="card"><h2>歷史訂單</h2><div id="mdOrders"></div></section>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -173,6 +228,118 @@ async function remove(a) {
 }
 
 load();
+
+// ─────────────── tabs ───────────────
+function showTab(name) {
+  $('tabNews').hidden = name !== 'news';
+  $('tabMembers').hidden = name !== 'members';
+  $('tabNewsBtn').classList.toggle('active', name === 'news');
+  $('tabMembersBtn').classList.toggle('active', name === 'members');
+  if (name === 'members') searchMembers();
+}
+$('tabNewsBtn').onclick = () => showTab('news');
+$('tabMembersBtn').onclick = () => showTab('members');
+
+// ─────────────── members ───────────────
+// All member text goes in via textContent, never innerHTML.
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls || '', textContent: text ?? '' });
+const fmtDate = (iso) => new Date(iso).toLocaleString('zh-TW');
+let currentMemberId = null;
+
+function msg(id, text, kind) { $(id).textContent = text; $(id).className = 'msg ' + (kind || ''); }
+
+async function searchMembers() {
+  try {
+    const list = await api('GET', '/api/admin/members?q=' + encodeURIComponent($('memberQuery').value.trim()));
+    msg('memberMsg', '');
+    const box = $('memberList');
+    box.innerHTML = '';
+    if (list.length === 0) { box.append(el('div', 'empty', '找不到會員')); return; }
+    for (const m of list) {
+      const row = el('div', 'item member-row');
+      const text = el('div', 'text');
+      text.append(el('div', 'title', m.name + '　' + m.phone),
+                  el('div', 'body', m.points + ' 點・' + m.orderCount + ' 筆訂單'));
+      row.append(text);
+      row.onclick = () => openMember(m.id);
+      box.append(row);
+    }
+  } catch (e) { msg('memberMsg', e.message, 'err'); }
+}
+$('memberSearch').onclick = searchMembers;
+$('memberQuery').onkeydown = (e) => { if (e.key === 'Enter') searchMembers(); };
+
+async function openMember(id) {
+  currentMemberId = id;
+  try {
+    const d = await api('GET', '/api/admin/members/' + id);
+    $('memberDetail').hidden = false;
+    $('mdName').textContent = d.member.name + '　' + d.member.phone;
+    $('mdPoints').textContent = d.member.points;
+
+    const cbox = $('mdCoupons');
+    cbox.innerHTML = '';
+    if (d.coupons.length === 0) cbox.append(el('div', 'empty', '沒有優惠券'));
+    for (const c of d.coupons) {
+      const row = el('div', 'item');
+      const text = el('div', 'text');
+      const title = el('div', 'title', c.title);
+      title.append(el('span', 'pill' + (c.usable ? ' ok' : ''), c.usedAt ? '已使用' : (c.usable ? '可使用' : '已過期')));
+      text.append(title, el('div', 'body',
+        '折 ' + c.discount + ' 元・滿 ' + c.minSpend + ' 元可用' + (c.expiresAt ? '・到期 ' + c.expiresAt : '')));
+      const del = el('button', 'danger', '刪除');
+      del.onclick = async () => {
+        if (!confirm('確定刪除「' + c.title + '」？')) return;
+        try { await api('DELETE', '/api/admin/coupons/' + c.id); openMember(id); }
+        catch (e) { msg('mdMsg', e.message, 'err'); }
+      };
+      row.append(text, del);
+      cbox.append(row);
+    }
+
+    const obox = $('mdOrders');
+    obox.innerHTML = '';
+    if (d.orders.length === 0) obox.append(el('div', 'empty', '還沒有訂單'));
+    for (const o of d.orders) {
+      const row = el('div', 'item');
+      const text = el('div', 'text');
+      text.append(
+        el('div', 'title', '#' + o.id + '　NT$' + o.total + (o.discount ? '（原價 ' + o.subtotal + '，折 ' + o.discount + '）' : '')),
+        el('div', 'order-items', o.items.map(i => i.name + ' ×' + i.quantity).join('、')),
+        el('div', 'date', fmtDate(o.createdAt) + '・' + (o.storeName || '未選門市') + '・+' + o.pointsEarned + ' 點'));
+      row.append(text);
+      obox.append(row);
+    }
+    $('memberDetail').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { msg('memberMsg', e.message, 'err'); }
+}
+
+$('pointsApply').onclick = async () => {
+  const delta = parseInt($('pointsDelta').value, 10);
+  if (!delta) return msg('mdMsg', '請輸入要增加或扣除的點數', 'err');
+  try {
+    await api('POST', '/api/admin/members/' + currentMemberId + '/points', { delta });
+    $('pointsDelta').value = '';
+    await openMember(currentMemberId);
+    msg('mdMsg', '點數已更新', 'ok');
+    searchMembers();
+  } catch (e) { msg('mdMsg', e.message, 'err'); }
+};
+
+$('cpIssue').onclick = async () => {
+  const data = {
+    title: $('cpTitle').value.trim(),
+    discount: parseInt($('cpDiscount').value, 10) || 0,
+    minSpend: parseInt($('cpMin').value, 10) || 0,
+    expiresAt: $('cpExpires').value || null,
+  };
+  try {
+    await api('POST', '/api/admin/members/' + currentMemberId + '/coupons', data);
+    $('cpTitle').value = ''; $('cpDiscount').value = ''; $('cpMin').value = '0'; $('cpExpires').value = '';
+    await openMember(currentMemberId);
+    msg('mdMsg', '優惠券已發送', 'ok');
+  } catch (e) { msg('mdMsg', e.message, 'err'); }
+};
 </script>
 </body>
 </html>

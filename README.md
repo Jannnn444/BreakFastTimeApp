@@ -23,3 +23,17 @@ The home page's 最新消息 comes from a small Dart server in `server/`.
 - Data is stored in `server/data/announcements.json`.
 - Simulator uses `http://localhost:8080` by default. For a real iPhone on the same Wi-Fi:
   `flutter run --dart-define=API_BASE_URL=http://<your-Mac-IP>:8080`
+
+## Members backend (會員)
+Same server. Members log in with 手機號碼 + 密碼; data lives in SQLite at
+`server/data/members.db` (git-ignored, created on first run).
+
+- App: 會員 tab → 登入 / 註冊, points, 我的優惠券, 歷史訂單. New members get a
+  「新會員見面禮 折 30 元」 coupon (min. spend 150).
+- Checkout while logged in sends the order to the server, which prices it from
+  `server/data/products.json` (never trusts app prices), applies the coupon and
+  adds 1 point per 50 元. Keep products.json in sync with `lib/data/mock_data.dart`.
+- Admin page → 會員 tab: search members, adjust points, issue / delete coupons,
+  see order history.
+- Passwords are stored hashed (PBKDF2-SHA256); the app keeps its login token in
+  the iOS Keychain (flutter_secure_storage).

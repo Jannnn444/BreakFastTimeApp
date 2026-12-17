@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'screens/home_shell.dart';
 import 'state/app_state.dart';
+import 'state/member_state.dart';
 
 void main() {
   runApp(
@@ -10,6 +11,7 @@ void main() {
         ChangeNotifierProvider(create: (_) => StoreState()),
         ChangeNotifierProvider(create: (_) => CartState()),
         ChangeNotifierProvider(create: (_) => AnnouncementState()..load()),
+        ChangeNotifierProvider(create: (_) => MemberState()..restore()),
       ],
       child: const OrderApp(),
     ),

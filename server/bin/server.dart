@@ -1,14 +1,18 @@
-// BreakFastTimeApp announcements API + admin page.
+// BreakFastTimeApp API + admin page.
 //
 // Run:   cd server && dart run bin/server.dart
 // Admin: http://localhost:8080/admin
 //
-// Endpoints
+// Announcements (活動公告)
 //   GET    /api/announcements        public, newest first
 //   POST   /api/announcements        admin  {title, body}
 //   PUT    /api/announcements/<id>   admin  {title, body}
 //   DELETE /api/announcements/<id>   admin
-// Admin requests need the header  Authorization: Bearer <token>.
+// Members (會員): see lib/member_routes.dart
+//   /api/auth/*, /api/me*, /api/orders   member session token
+//   /api/admin/*                         admin
+//
+// Admin requests need the header  Authorization: Bearer <admin token>.
 // The token comes from the ADMIN_TOKEN env var, or is generated once and
 // saved to data/.admin_token (git-ignored) and printed at startup.
 
@@ -20,9 +24,15 @@ import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_router/shelf_router.dart';
 
+import 'package:order_server/member_db.dart';
+import 'package:order_server/member_routes.dart';
+import 'package:order_server/http_util.dart' show handleErrors;
+
 final _dataDir = Directory.fromUri(Platform.script.resolve('../data/'));
 final _dataFile = File('${_dataDir.path}announcements.json');
 final _tokenFile = File('${_dataDir.path}.admin_token');
+final _productsFile = File('${_dataDir.path}products.json');
+final _membersDbPath = '${_dataDir.path}members.db';
 final _adminPage = File.fromUri(Platform.script.resolve('../web/admin.html'));
 
 const _json = {'content-type': 'application/json; charset=utf-8'};
@@ -31,6 +41,7 @@ Future<void> main() async {
   final port = int.tryParse(Platform.environment['PORT'] ?? '') ?? 8080;
   final token = await _loadToken();
   final store = AnnouncementStore(_dataFile);
+  final memberDb = MemberDb(_membersDbPath, await _loadProducts());
 
   final router = Router()
     ..get('/', (Request _) => Response.found('/admin'))
@@ -53,10 +64,13 @@ Future<void> main() async {
     ..delete('/api/announcements/<id>', (Request _, String id) async {
       return await store.delete(id) ? Response(204) : _notFound();
     });
+  addMemberRoutes(router, memberDb);
+  addAdminMemberRoutes(router, memberDb);
 
   final handler = const Pipeline()
       .addMiddleware(logRequests())
-      .addMiddleware(_requireAdminForWrites(token))
+      .addMiddleware(handleErrors())
+      .addMiddleware(_requireAdmin(token))
       .addHandler(router.call);
 
   // anyIPv4 so a real iPhone on the same Wi-Fi can reach it too.
@@ -67,14 +81,28 @@ Future<void> main() async {
     ..writeln('Admin token: $token');
 }
 
-/// Anything other than GET needs `Authorization: Bearer <token>`.
-Middleware _requireAdminForWrites(String token) => (inner) => (req) {
-      if (req.method == 'GET' || req.method == 'HEAD') return inner(req);
+/// Admin token required for /api/admin/* and for changing announcements.
+/// (Member routes check their own session token instead.)
+Middleware _requireAdmin(String token) => (inner) => (req) {
+      final path = req.url.path; // no leading slash
+      final isRead = req.method == 'GET' || req.method == 'HEAD';
+      final needsAdmin = path.startsWith('api/admin/') ||
+          (path.startsWith('api/announcements') && !isRead);
+      if (!needsAdmin) return inner(req);
       if (req.headers['authorization'] != 'Bearer $token') {
         return Response(401, body: jsonEncode({'error': 'wrong admin token'}), headers: _json);
       }
       return inner(req);
     };
+
+/// Server-side price list (data/products.json) — order totals use these prices.
+Future<Map<String, ({String name, int price})>> _loadProducts() async {
+  final list = jsonDecode(await _productsFile.readAsString()) as List;
+  return {
+    for (final p in list)
+      p['id'] as String: (name: p['name'] as String, price: p['price'] as int),
+  };
+}
 
 Future<String> _loadToken() async {
   final fromEnv = Platform.environment['ADMIN_TOKEN'];
