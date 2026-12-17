@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+
+class Category {
+  final String id;
+  final String name;
+  final IconData icon;
+  final Color color;
+  const Category({
+    required this.id,
+    required this.name,
+    required this.icon,
+    required this.color,
+  });
+}
+
+class Product {
+  final String id;
+  final String categoryId;
+  final String name;
+  final String description;
+  final int price;
+  final int? originalPrice;
+  final String? tag;
+  final IconData icon;
+  final Color bgColor;
+
+  const Product({
+    required this.id,
+    required this.categoryId,
+    required this.name,
+    required this.description,
+    required this.price,
+    this.originalPrice,
+    this.tag,
+    this.icon = Icons.lunch_dining,
+    this.bgColor = const Color(0xFFFFF3D6),
+  });
+}
+
+class Store {
+  final String id;
+  final String name;
+  final String address;
+  final double distanceKm;
+  final bool isOpen;
+  const Store({
+    required this.id,
+    required this.name,
+    required this.address,
+    required this.distanceKm,
+    this.isOpen = true,
+  });
+}
+
+class CartItem {
+  final Product product;
+  int quantity;
+  final String note;
+  CartItem({required this.product, this.quantity = 1, this.note = ''});
+
+  int get subtotal => product.price * quantity;
+}
