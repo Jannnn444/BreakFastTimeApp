@@ -9,6 +9,7 @@ void main() {
       providers: [
         ChangeNotifierProvider(create: (_) => StoreState()),
         ChangeNotifierProvider(create: (_) => CartState()),
+        ChangeNotifierProvider(create: (_) => AnnouncementState()..load()),
       ],
       child: const OrderApp(),
     ),

@@ -1,0 +1,11 @@
+name: order_server
+description: Tiny API + admin page for BreakFastTimeApp announcements (活動公告).
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  shelf: ^1.4.0
+  shelf_router: ^1.1.0

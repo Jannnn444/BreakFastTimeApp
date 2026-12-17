@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BreakFastTime 後台・活動公告</title>
+<style>
+  :root { --primary: #3B8BEB; --accent: #FF9800; --bg: #F5F6F8; --text: #1f2328; --muted: #6b7280; --danger: #d93025; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; background: var(--bg); color: var(--text); }
+  header { background: #fff; padding: 16px 24px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e5e7eb; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .logo { color: var(--primary); font-weight: 900; font-style: italic; font-size: 22px; }
+  main { max-width: 720px; margin: 24px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea { width: 100%; font: inherit; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; }
+  textarea { min-height: 90px; resize: vertical; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; background: var(--primary); color: #fff; font-weight: 600; }
+  button.ghost { background: #eef2f7; color: var(--text); }
+  button.danger { background: #fdecea; color: var(--danger); }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .item { display: flex; gap: 12px; align-items: flex-start; border-top: 1px solid #eef0f3; padding: 14px 0; }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item .text { flex: 1; min-width: 0; }
+  .item .title { font-weight: 700; }
+  .item .body { color: var(--muted); margin-top: 4px; white-space: pre-wrap; }
+  .item .date { color: #9ca3af; font-size: 12px; margin-top: 4px; }
+  .msg { font-size: 14px; margin-top: 10px; min-height: 1.2em; }
+  .msg.err { color: var(--danger); }
+  .msg.ok { color: #188038; }
+  .empty { color: var(--muted); text-align: center; padding: 12px; }
+</style>
+</head>
+<body>
+<header><span class="logo">NOW</span><h1>後台・活動公告</h1></header>
+<main>
+  <section class="card">
+    <h2>管理員密碼 (Admin token)</h2>
+    <input id="token" type="password" placeholder="伺服器啟動時會印出 Admin token">
+    <div class="row"><button class="ghost" id="saveToken">記住密碼</button></div>
+  </section>
+
+  <section class="card">
+    <h2 id="formTitle">新增公告</h2>
+    <label for="title">標題</label>
+    <input id="title" maxlength="60" placeholder="例如：泰奶聯名系列登場">
+    <label for="body">內容</label>
+    <textarea id="body" placeholder="活動內容、日期、注意事項…"></textarea>
+    <div class="row">
+      <button id="submit">發佈</button>
+      <button class="ghost" id="cancel" hidden>取消編輯</button>
+    </div>
+    <div class="msg" id="msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>目前的公告（App 首頁會顯示最新的在最上面）</h2>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let editingId = null;
+let items = [];
+
+$('token').value = localStorage.getItem('adminToken') || '';
+$('saveToken').onclick = () => {
+  localStorage.setItem('adminToken', $('token').value.trim());
+  show('已記住密碼', 'ok');
+};
+
+function show(text, kind) {
+  $('msg').textContent = text;
+  $('msg').className = 'msg ' + (kind || '');
+}
+
+async function api(method, path, data) {
+  const res = await fetch(path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      authorization: 'Bearer ' + $('token').value.trim(),
+    },
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  if (res.status === 401) throw new Error('密碼錯誤，請確認 Admin token');
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+  return res.status === 204 ? null : res.json();
+}
+
+async function load() {
+  try {
+    items = await api('GET', '/api/announcements');
+    render();
+  } catch (e) {
+    $('list').innerHTML = '';
+    $('list').append(Object.assign(document.createElement('div'), { className: 'empty', textContent: '讀取失敗：' + e.message }));
+  }
+}
+
+function render() {
+  const list = $('list');
+  list.innerHTML = '';
+  if (items.length === 0) {
+    list.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: '還沒有公告' }));
+    return;
+  }
+  for (const a of items) {
+    const row = document.createElement('div');
+    row.className = 'item';
+    const text = document.createElement('div');
+    text.className = 'text';
+    // textContent (not innerHTML) so announcement text can't inject HTML
+    text.append(
+      Object.assign(document.createElement('div'), { className: 'title', textContent: a.title }),
+      Object.assign(document.createElement('div'), { className: 'body', textContent: a.body }),
+      Object.assign(document.createElement('div'), { className: 'date', textContent: new Date(a.createdAt).toLocaleString('zh-TW') }),
+    );
+    const edit = Object.assign(document.createElement('button'), { className: 'ghost', textContent: '編輯' });
+    edit.onclick = () => startEdit(a);
+    const del = Object.assign(document.createElement('button'), { className: 'danger', textContent: '刪除' });
+    del.onclick = () => remove(a);
+    row.append(text, edit, del);
+    list.append(row);
+  }
+}
+
+function startEdit(a) {
+  editingId = a.id;
+  $('title').value = a.title;
+  $('body').value = a.body;
+  $('formTitle').textContent = '編輯公告';
+  $('submit').textContent = '儲存';
+  $('cancel').hidden = false;
+  show('');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetForm() {
+  editingId = null;
+  $('title').value = '';
+  $('body').value = '';
+  $('formTitle').textContent = '新增公告';
+  $('submit').textContent = '發佈';
+  $('cancel').hidden = true;
+}
+
+$('cancel').onclick = () => { resetForm(); show(''); };
+
+$('submit').onclick = async () => {
+  const data = { title: $('title').value.trim(), body: $('body').value.trim() };
+  if (!data.title) return show('請輸入標題', 'err');
+  try {
+    if (editingId) await api('PUT', '/api/announcements/' + editingId, data);
+    else await api('POST', '/api/announcements', data);
+    show(editingId ? '已儲存' : '已發佈', 'ok');
+    resetForm();
+    load();
+  } catch (e) { show(e.message, 'err'); }
+};
+
+async function remove(a) {
+  if (!confirm('確定刪除「' + a.title + '」？')) return;
+  try {
+    await api('DELETE', '/api/announcements/' + a.id);
+    show('已刪除', 'ok');
+    if (editingId === a.id) resetForm();
+    load();
+  } catch (e) { show(e.message, 'err'); }
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
+import '../services/announcement_api.dart';
 
 class StoreState extends ChangeNotifier {
   Store? _selected;
@@ -45,5 +46,35 @@ class CartState extends ChangeNotifier {
   void clear() {
     _items.clear();
     notifyListeners();
+  }
+}
+
+/// 活動公告 for the home page, loaded from the backend.
+class AnnouncementState extends ChangeNotifier {
+  final AnnouncementApi _api;
+  AnnouncementState({AnnouncementApi? api}) : _api = api ?? AnnouncementApi();
+
+  List<Announcement> _items = [];
+  bool _loading = false;
+  String? _error;
+
+  List<Announcement> get items => List.unmodifiable(_items);
+  bool get isLoading => _loading;
+  String? get error => _error;
+
+  Future<void> load() async {
+    if (_loading) return;
+    _loading = true;
+    _error = null;
+    notifyListeners();
+    try {
+      _items = await _api.fetchAll();
+    } catch (e) {
+      _error = '無法載入公告，請確認伺服器是否已啟動';
+      debugPrint('AnnouncementState.load failed: $e');
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
   }
 }

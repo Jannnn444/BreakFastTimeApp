@@ -62,3 +62,25 @@ class CartItem {
 
   int get subtotal => product.price * quantity;
 }
+
+/// 活動公告, served by the backend at GET /api/announcements.
+class Announcement {
+  final String id;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+
+  const Announcement({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+  });
+
+  factory Announcement.fromJson(Map<String, dynamic> json) => Announcement(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        body: json['body'] as String? ?? '',
+        createdAt: DateTime.parse(json['createdAt'] as String),
+      );
+}
