@@ -21,11 +21,24 @@ class MenuScreen extends StatefulWidget {
 class _MenuScreenState extends State<MenuScreen> {
   String _categoryId = MockData.categories.first.id;
 
-  List<Product> get _products =>
-      MockData.products.where((p) => p.categoryId == _categoryId).toList();
+  /// One key per section title, so tapping a category can scroll to it.
+  final _sectionKeys = {
+    for (final c in MockData.categories) c.id: GlobalKey(),
+  };
 
-  Category get _category =>
-      MockData.categories.firstWhere((c) => c.id == _categoryId);
+  List<Product> _productsOf(String categoryId) =>
+      MockData.products.where((p) => p.categoryId == categoryId).toList();
+
+  void _jumpTo(String categoryId) {
+    setState(() => _categoryId = categoryId);
+    final ctx = _sectionKeys[categoryId]?.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,35 +90,23 @@ class _MenuScreenState extends State<MenuScreen> {
                 child: CategoryBar(
                   categories: MockData.categories,
                   selectedId: _categoryId,
-                  onSelected: (id) => setState(() => _categoryId = id),
+                  onSelected: _jumpTo,
                 ),
               ),
               const SliverToBoxAdapter(child: _PromoBanner()),
+              // Every category as its own section: big title + tagline + its products.
+              // Built as one Column (not lazily) so every section key always has a
+              // context to scroll to — fine for a menu of this size.
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _category.name,
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                child: Column(
+                  children: [
+                    for (final c in MockData.categories)
+                      _CategorySection(
+                        key: _sectionKeys[c.id],
+                        category: c,
+                        products: _productsOf(c.id),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '一口帶你直飛泰國！用最道地的風味，喚醒你的美好一天。',
-                        style: TextStyle(fontSize: 15, color: Colors.grey.shade500),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              SliverList.separated(
-                itemCount: _products.length,
-                separatorBuilder: (_, __) => const Divider(indent: 24, endIndent: 24),
-                itemBuilder: (context, i) => ProductTile(
-                  product: _products[i],
-                  onTap: () => showProductDetail(context, _products[i]),
+                  ],
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -119,6 +120,53 @@ class _MenuScreenState extends State<MenuScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CategorySection extends StatelessWidget {
+  final Category category;
+  final List<Product> products;
+
+  const _CategorySection({
+    super.key,
+    required this.category,
+    required this.products,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (products.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                category.name,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+              ),
+              if (category.description.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  category.description,
+                  style: TextStyle(fontSize: 15, color: Colors.grey.shade500),
+                ),
+              ],
+            ],
+          ),
+        ),
+        for (var i = 0; i < products.length; i++) ...[
+          if (i > 0) const Divider(indent: 24, endIndent: 24),
+          ProductTile(
+            product: products[i],
+            onTap: () => showProductDetail(context, products[i]),
+          ),
+        ],
+      ],
     );
   }
 }

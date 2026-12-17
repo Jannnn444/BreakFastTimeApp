@@ -1,4 +1,4 @@
-# order_app — Flutter food-ordering UI demo
+# BreakFastTimeApp — Flutter food-ordering UI demo
 
 Screens: 點餐 menu (category circles, promo banner, product list, floating cart button),
 store picker sheet, product detail with quantity, cart & checkout, search, 首頁, 會員.

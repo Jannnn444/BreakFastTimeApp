@@ -4,11 +4,16 @@ import '../models/models.dart';
 /// Replace this file with API calls later (e.g. a Repository using http/dio).
 class MockData {
   static const categories = <Category>[
-    Category(id: 'new', name: '人氣新品', icon: Icons.local_fire_department, color: Color(0xFFFF9800)),
-    Category(id: 'tea', name: '泰奶聯名系列', icon: Icons.emoji_food_beverage, color: Color(0xFFE57373)),
-    Category(id: 'burger', name: '漢堡系列', icon: Icons.lunch_dining, color: Color(0xFF8D6E63)),
-    Category(id: 'donut', name: '甜甜圈系列', icon: Icons.donut_large, color: Color(0xFFBA68C8)),
-    Category(id: 'drink', name: '飲品', icon: Icons.local_cafe, color: Color(0xFF4FC3F7)),
+    Category(id: 'new', name: '人氣新品', icon: Icons.local_fire_department, color: Color(0xFFFF9800),
+        description: '一口帶你直飛泰國！用最道地的風味，喚醒你的美好一天。'),
+    Category(id: 'tea', name: '泰奶聯名系列', icon: Icons.emoji_food_beverage, color: Color(0xFFE57373),
+        description: '濃郁泰奶香，每一口都是曼谷街頭的甜蜜滋味。'),
+    Category(id: 'burger', name: '漢堡系列', icon: Icons.lunch_dining, color: Color(0xFF8D6E63),
+        description: '現點現做，多汁肉排配上鬆軟麵包，飽足一整天。'),
+    Category(id: 'donut', name: '甜甜圈系列', icon: Icons.donut_large, color: Color(0xFFBA68C8),
+        description: '綿密生乳內餡，下午茶的療癒甜點時光。'),
+    Category(id: 'drink', name: '飲品', icon: Icons.local_cafe, color: Color(0xFF4FC3F7),
+        description: '從古早味紅茶到特調飲品，陪你解渴消暑。'),
   ];
 
   static const products = <Product>[
